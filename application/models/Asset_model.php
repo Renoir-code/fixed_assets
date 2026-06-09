@@ -120,13 +120,15 @@ class asset_model extends CI_Model
         
         public function getLocation($pid,$ltid)
         {
-            $query = "SELECT location_id, location_abbre,location_name from location where parish_id = ? and location_type_id = ? order by location_abbre ";
+            // Added archived = 0 filter to hide archived locations from the dropdown - Renoir Elliott made this change on 2026-06-09
+            $query = "SELECT location_id, location_abbre,location_name from location where parish_id = ? and location_type_id = ? and (archived = 0 or archived is null) order by location_abbre ";
             return $this->db->query($query,array($pid,$ltid))->result_array();
         }
 
         public function getLocationByParishId($pid)
         {
-            $query = "SELECT * from location where parish_id = ? order by location_type_id, location_name";
+            // Added archived = 0 filter to hide archived locations from the dropdown - Renoir Elliott made this change on 2026-06-09
+            $query = "SELECT * from location where parish_id = ? and (archived = 0 or archived is null) order by location_type_id, location_name";
             return $this->db->query($query,array($pid))->result_array();
         }
                                 

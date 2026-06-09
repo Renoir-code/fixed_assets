@@ -1,17 +1,21 @@
 -- =====================================================================
--- LIVE MIGRATION: Add organizational structure abbreviations.
+-- LIVE MIGRATION
 --
--- End state:
---   * 11 new rows in `location` (parish_id=1 Kingston & St. Andrew,
---     location_type_id=2 Court Administration Division):
---       CAD (umbrella) + 10 branches: ITCB, CSCPIMB, IAB, PPB, HRMDB,
---       EM, COMB, BPMS, FAB, AB
---   * Sub-units/roles from the "Organizational Structure &
---     Abbreviations Guide" inserted into `division`, each tied to its
---     branch's location_id.
+-- 1) Adds an `archived` column to `location` so locations can be
+--    soft-hidden from dropdowns without breaking existing asset links.
+-- 2) Archives 8 of the 9 old CAD locations so they no longer appear
+--    when adding a new asset (existing assets tied to them keep
+--    working). ICT is intentionally left visible.
+-- 3) Inserts the new organizational structure from the
+--    "Organizational Structure & Abbreviations Guide":
+--       - 11 new rows in `location` (CAD umbrella + 10 branches)
+--       - 28 new rows in `division` (sub-units tied to each branch)
 --
--- Does NOT touch the `fixed_asset` table. Existing asset tags are
--- unaffected.
+-- Does NOT touch the `fixed_asset` table. Existing asset tags and
+-- location links are preserved.
+--
+-- Companion code change: application/models/Asset_model.php has been
+-- updated so getLocation() / getLocationByParishId() filter on archived.
 --
 -- Renoir Elliott made this change on 2026-06-09.
 -- =====================================================================
@@ -19,14 +23,37 @@
 START TRANSACTION;
 
 -- ---------------------------------------------------------------------
--- 1) Umbrella location: Court Administration Division
+-- 1) Add `archived` column to the location table.
+-- Renoir Elliott made this change on 2026-06-09.
+-- ---------------------------------------------------------------------
+ALTER TABLE `location`
+    ADD COLUMN `archived` TINYINT(1) NOT NULL DEFAULT 0
+    AFTER `location_type_id`;
+
+-- ---------------------------------------------------------------------
+-- 2) Archive the old CAD locations so they disappear from the dropdown.
+--    Existing assets pointing at these location_ids still resolve via
+--    direct ID lookups (e.g., returnLocationAbbr).
+-- Renoir Elliott made this change on 2026-06-09.
+-- ---------------------------------------------------------------------
+-- ICT is intentionally NOT archived - kept visible in the dropdown.
+-- Renoir Elliott made this change on 2026-06-09.
+UPDATE `location`
+SET `archived` = 1, `modified_by` = 'Renoir Elliott'
+WHERE `parish_id` = 1
+  AND `location_type_id` = 2
+  AND `location_abbre` IN
+      ('B&PM','CSC@I','CVSS','EXEC-MGMT','Fin.&Accts.','HRM&A','INT-AUD','VIR');
+
+-- ---------------------------------------------------------------------
+-- 3) Umbrella location: Court Administration Division
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
 VALUES ('CAD', 'Court Administration Division', 1, 2, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 2) ITCB - Information Technology Communication Branch
+-- 4) ITCB - Information Technology Communication Branch
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -36,7 +63,7 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('DADBA', 'Director of Application Development and Business Analysis', 'ITCB', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 3) CSCPIMB - Client Service Communication/Protocol Service & Info Mgmt Branch
+-- 5) CSCPIMB - Client Service Communication/Protocol Service & Info Mgmt Branch
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -51,7 +78,7 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('REC',   'Reception',                                              'CSCPIMB', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 4) IAB - Internal Audit Branch
+-- 6) IAB - Internal Audit Branch
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -64,7 +91,7 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('FR',   'Filing Room',                          'IAB', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 5) PPB - Public Procurement Branch
+-- 7) PPB - Public Procurement Branch
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -78,7 +105,7 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('PPA', 'Public Procurement Administrator', 'PPB', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 6) HRMDB - Human Resource Management and Development Branch
+-- 8) HRMDB - Human Resource Management and Development Branch
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -91,7 +118,7 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('DEROHS', 'Director, Employee Relations, Occupational Health and Safety', 'HRMDB', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 7) EM - Executive Management
+-- 9) EM - Executive Management
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -106,7 +133,7 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('SPPPMB', 'Strategic Planning Performance and Project Management Branch','EM', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 8) COMB - Court Operation and Management Branch
+-- 10) COMB - Court Operation and Management Branch
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -116,7 +143,7 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('SDCCMB', 'Senior Director Court Operation and Management Branch', 'COMB', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 9) BPMS - Building and Property Management Section
+-- 11) BPMS - Building and Property Management Section
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -126,14 +153,14 @@ INSERT INTO `division` (`division_abbre`, `division_name`, `location_abbre`, `lo
     ('SDBPMS', 'Senior Director Building and Property Management Section', 'BPMS', @loc_id, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 10) FAB - Finance and Accounts Branch (no sub-units in document)
+-- 12) FAB - Finance and Accounts Branch (no sub-units in document)
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
 VALUES ('FAB', 'Finance and Accounts Branch', 1, 2, 'Renoir Elliott');
 
 -- ---------------------------------------------------------------------
--- 11) AB - Administration Branch (no sub-units in document)
+-- 13) AB - Administration Branch (no sub-units in document)
 -- Renoir Elliott made this change on 2026-06-09.
 -- ---------------------------------------------------------------------
 INSERT INTO `location` (`location_abbre`, `location_name`, `parish_id`, `location_type_id`, `modified_by`)
@@ -143,11 +170,19 @@ COMMIT;
 
 -- =====================================================================
 -- Verification (run in phpMyAdmin SQL tab after import):
---   SELECT location_abbre, location_name FROM location
---     WHERE modified_by = 'Renoir Elliott' ORDER BY location_abbre;
---   -- Expect 11 rows.
 --
---   SELECT division_abbre, division_name FROM division
---     WHERE modified_by = 'Renoir Elliott' ORDER BY location_abbre, division_abbre;
---   -- Expect 28 rows.
+--   -- New locations: expect 11 rows
+--   SELECT location_abbre, location_name FROM location
+--     WHERE modified_by = 'Renoir Elliott' AND archived = 0
+--     ORDER BY location_abbre;
+--
+--   -- Archived old locations: expect 9 rows
+--   SELECT location_abbre, location_name, archived FROM location
+--     WHERE parish_id = 1 AND location_type_id = 2 AND archived = 1
+--     ORDER BY location_abbre;
+--
+--   -- New divisions: expect 28 rows
+--   SELECT division_abbre, division_name, location_abbre FROM division
+--     WHERE modified_by = 'Renoir Elliott'
+--     ORDER BY location_abbre, division_abbre;
 -- =====================================================================
